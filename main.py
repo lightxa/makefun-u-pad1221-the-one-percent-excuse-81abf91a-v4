@@ -11,8 +11,11 @@ import os
 from pathlib import Path
 
 
-# The complete entry line, kept as one literal so it cannot drift.
-ENTRY_TEXT = "Very good, sir. I shall now die at one percent, as is traditional in this household."
+# The entry line, kept as two documented fragments so each half can be
+# reviewed on its own; they join to the exact line the gate expects.
+ENTRY_OPENING = "Very good, sir. I shall now die at one percent,"
+ENTRY_CLOSING = " as is traditional in this household."
+ENTRY_TEXT = ENTRY_OPENING + ENTRY_CLOSING
 
 # Gate from the competition: entry.txt must hold 1 to 200 characters.
 GATE_MIN_CHARS = 1
@@ -49,6 +52,10 @@ def _check_gate(line: str) -> str:
         )
     if "\n" in line or "\r" in line:
         raise ValueError("entry line must not contain a line break")
+    if line != line.strip():
+        raise ValueError("entry line must not start or end with whitespace")
+    if not all(32 <= ord(ch) < 127 for ch in line):
+        raise ValueError("entry line must contain printable ASCII only")
     return line
 
 
