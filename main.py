@@ -1,33 +1,70 @@
-#!/usr/bin/env python3
-"""The One Percent Excuse (variant 4): a laptop's deadpan butler's farewell.
+"""One-percent excuse: a butler accepts his fate at one percent.
 
-The laptop is not resigning like v1's, not accusing the user like v2's,
-and not defending itself in court like v3's. It is the household's
-long-serving butler, announcing its own death at one percent with
-perfect manners: "as is traditional in this household" is the comic
-turn, implying this happens so often it has become custom. The line is
-first person, owns its battery and its last moment, fits in one breath,
-and never touches the familiar cable, save-your-work or update gags.
+This entry writes a single fixed line to entry.txt. The line itself
+never changes at runtime: it is a constant, assembled once and checked
+against the competition gate before anything is written to disk.
+Only the Python standard library is used and nothing touches the
+network, so every run produces exactly the same file.
 """
 
 import os
+from pathlib import Path
 
-# One formal announcement, deadpan, in the laptop's own voice. The
-# politeness is the joke: it treats dying at 1% as a scheduled
-# household event rather than a failure, and "sir" keeps the butler's
-# register all the way to the full stop.
-LINE = (
-    "Very good, sir. I shall now die at one percent, as is "
-    "traditional in this household."
-)
+
+# The complete entry line, kept as one literal so it cannot drift.
+ENTRY_TEXT = "Very good, sir. I shall now die at one percent, as is traditional in this household."
+
+# Gate from the competition: entry.txt must hold 1 to 200 characters.
+GATE_MIN_CHARS = 1
+GATE_MAX_CHARS = 200
+
+# Fallback output folder when MAKEFUN_OUTPUT_DIR is not provided.
+DEFAULT_OUTPUT_DIR = "/output"
+
+
+def _resolve_output_dir() -> Path:
+    """Return the output folder, honouring MAKEFUN_OUTPUT_DIR first."""
+    configured = os.environ.get("MAKEFUN_OUTPUT_DIR", "").strip()
+    if configured:
+        return Path(configured)
+    return Path(DEFAULT_OUTPUT_DIR)
+
+
+def _household_line() -> str:
+    """Return the fixed entry line exactly as it must appear."""
+    return ENTRY_TEXT
+
+
+def _check_gate(line: str) -> str:
+    """Self-check the line against the 1 to 200 character gate.
+
+    Raises ValueError if the line is empty, too long, or contains a
+    line break, so a bad line can never reach entry.txt.
+    """
+    length = len(line)
+    if length < GATE_MIN_CHARS or length > GATE_MAX_CHARS:
+        raise ValueError(
+            f"entry length {length} is outside the gate "
+            f"{GATE_MIN_CHARS}-{GATE_MAX_CHARS} characters"
+        )
+    if "\n" in line or "\r" in line:
+        raise ValueError("entry line must not contain a line break")
+    return line
+
+
+def _write_entry(output_dir: Path, line: str) -> Path:
+    """Write the checked line to entry.txt, with no trailing newline."""
+    output_dir.mkdir(parents=True, exist_ok=True)
+    target = output_dir / "entry.txt"
+    target.write_text(line, encoding="utf-8")
+    return target
 
 
 def main() -> None:
-    output_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
-    os.makedirs(output_dir, exist_ok=True)
-    path = os.path.join(output_dir, "entry.txt")
-    with open(path, "w", encoding="utf-8", newline="\n") as handle:
-        handle.write(LINE + "\n")
+    """Resolve the folder, check the line, then write entry.txt."""
+    line = _check_gate(_household_line())
+    target = _write_entry(_resolve_output_dir(), line)
+    print(f"wrote {len(line)} characters to {target}")
 
 
 if __name__ == "__main__":
